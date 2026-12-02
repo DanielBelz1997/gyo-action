@@ -1,0 +1,40 @@
+name: Gyo
+description: Shows a tech lead what a pull request really changes before they merge it.
+author: DanielBelz1997
+branding:
+  icon: eye
+  color: blue
+
+inputs:
+  mode:
+    description: "warn: the gyo check run is neutral unless a policy blocks. block-red: the gyo check run fails when the card is red."
+    required: false
+    default: warn
+  token:
+    description: Token for the PR comment and the gyo check run. Needs pull-requests write and checks write; to check @team approvers in .gyo/policy.json, it must also read org team members.
+    required: false
+    default: ${{ github.token }}
+
+runs:
+  using: composite
+  steps:
+    - name: Download the pinned gyo release
+      shell: bash
+      env:
+        GYO_RELEASE: ""
+        GYO_SHA256_LINUX_AMD64: ""
+        GYO_SHA256_LINUX_ARM64: ""
+      run: sh "$GITHUB_ACTION_PATH/scripts/install-gyo.sh" "$RUNNER_TEMP/gyo-bin"
+
+    - name: Check out the PR base
+      shell: bash
+      env:
+        BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      run: git -C "$GITHUB_WORKSPACE" worktree add --detach "$RUNNER_TEMP/gyo-base" "$BASE_SHA"
+
+    - name: Publish the card
+      shell: bash
+      env:
+        GITHUB_TOKEN: ${{ inputs.token }}
+        GYO_MODE: ${{ inputs.mode }}
+      run: '"$RUNNER_TEMP/gyo-bin/gyo" action --base "$RUNNER_TEMP/gyo-base" --head "$GITHUB_WORKSPACE" --mode "$GYO_MODE"'
