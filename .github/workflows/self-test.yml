@@ -1,0 +1,46 @@
+name: Self test
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+  pull-requests: write
+  checks: write
+
+jobs:
+  install-script:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
+      - name: The install script refuses a wrong checksum
+        env:
+          GYO_RELEASE: v0.0.0
+          GYO_SHA256_LINUX_AMD64: "0000000000000000000000000000000000000000000000000000000000000000"
+          GYO_SHA256_LINUX_ARM64: "0000000000000000000000000000000000000000000000000000000000000000"
+        run: |
+          if sh scripts/install-gyo.sh "$RUNNER_TEMP/never" 2> err.txt; then
+            echo "install-gyo.sh accepted a release that does not exist"; exit 1
+          fi
+          cat err.txt
+          test ! -e "$RUNNER_TEMP/never/gyo"
+      - name: The install script refuses an unpinned Action
+        run: |
+          if sh scripts/install-gyo.sh "$RUNNER_TEMP/never" 2> err.txt; then
+            echo "install-gyo.sh ran with no pinned release"; exit 1
+          fi
+          grep -q "pins no gyo release" err.txt
+
+  card:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./
+        with:
+          mode: warn
